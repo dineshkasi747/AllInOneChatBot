@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KD Chatbot Widget</title>
+<style>
+  #kd-chat-btn {
+    position: fixed; bottom: 24px; right: 24px;
+    width: 56px; height: 56px;
+    background: #25D366; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 4px 20px rgba(37,211,102,0.5);
+    z-index: 9999; transition: transform 0.2s; border: none;
+  }
+  #kd-chat-btn:hover { transform: scale(1.1); }
+  #kd-chat-btn svg { width: 28px; height: 28px; fill: white; }
+
+  #kd-chat-window {
+    position: fixed; bottom: 92px; right: 24px;
+    width: 360px; height: 520px;
+    background: #fff; border-radius: 16px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+    display: none; flex-direction: column;
+    overflow: hidden; z-index: 9998;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  #kd-chat-window.open { display: flex; }
+
+  .kd-header {
+    background: #075E54; padding: 14px 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .kd-header-avatar {
+    width: 36px; height: 36px; background: #25D366;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .kd-header-info { flex: 1; }
+  .kd-header-name { color: #fff; font-size: 15px; font-weight: 600; }
+  .kd-header-status { color: rgba(255,255,255,0.7); font-size: 11px; }
+  .kd-close-btn { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; }
+
+  #kd-messages {
+    flex: 1; overflow-y: auto; padding: 12px;
+    background: #ECE5DD; display: flex; flex-direction: column; gap: 6px;
+  }
+  .kd-msg {
+    max-width: 78%; padding: 8px 11px; border-radius: 8px;
+    font-size: 13.5px; line-height: 1.5; word-wrap: break-word;
+  }
+  .kd-msg.bot {
+    background: #fff; align-self: flex-start;
+    border-bottom-left-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    color: #111;
+  }
+  .kd-msg.user {
+    background: #DCF8C6; align-self: flex-end;
+    border-bottom-right-radius: 2px; color: #111;
+  }
+  .kd-msg-time { font-size: 10px; color: #888; text-align: right; margin-top: 3px; }
+
+  .kd-typing {
+    display: flex; gap: 4px; padding: 10px 12px;
+    background: #fff; border-radius: 8px; width: fit-content;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1); align-self: flex-start;
+  }
+  .kd-dot {
+    width: 7px; height: 7px; background: #999;
+    border-radius: 50%; animation: kdBlink 1.2s infinite;
+  }
+  .kd-dot:nth-child(2) { animation-delay: 0.2s; }
+  .kd-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes kdBlink {
+    0%,60%,100% { opacity:0.3; transform:scale(0.8); }
+    30% { opacity:1; transform:scale(1.1); }
+  }
+
+  .kd-input-area {
+    padding: 10px 12px; background: #F0F0F0;
+    display: flex; gap: 8px; align-items: center;
+  }
+  #kd-input {
+    flex: 1; border: none; outline: none;
+    background: #fff; border-radius: 24px;
+    padding: 9px 14px; font-size: 14px; font-family: inherit;
+  }
+  #kd-send-btn {
+    width: 40px; height: 40px; background: #25D366;
+    border: none; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+  #kd-send-btn:disabled { background: #ccc; cursor: not-allowed; }
+  #kd-send-btn svg { width: 18px; height: 18px; fill: white; }
+</style>
+</head>
+<body>
+
+<h2 style="font-family:sans-serif;text-align:center;margin-top:80px;color:#075E54;">KD Chatbot Widget Demo</h2>
+<p style="font-family:sans-serif;text-align:center;color:#888;">Click the green button →</p>
+
+<!-- Floating button -->
+<button id="kd-chat-btn" onclick="kdToggleChat()">
+  <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+</button>
+
+<!-- Chat window -->
+<div id="kd-chat-window">
+  <div class="kd-header">
+    <div class="kd-header-avatar">🤖</div>
+    <div class="kd-header-info">
+      <div class="kd-header-name">KD Assistant</div>
+      <div class="kd-header-status">Online</div>
+    </div>
+    <button class="kd-close-btn" onclick="kdToggleChat()">✕</button>
+  </div>
+
+  <div id="kd-messages"></div>
+
+  <div class="kd-input-area">
+    <input id="kd-input" type="text" placeholder="Type a message..."
+      onkeydown="if(event.key==='Enter') kdSend()" />
+    <button id="kd-send-btn" onclick="kdSend()">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ── CONFIG — change these per website ──────────────────
+const KD_CHATBOT_URL = "http://127.0.0.1:8000";
+const KD_SYSTEM_PROMPT = "You are a helpful assistant. Be friendly and concise.";
+// ───────────────────────────────────────────────────────
+
+let kdSessionId = localStorage.getItem("kd_chat_session") || null;
+let kdOpen = false;
+
+function kdToggleChat() {
+  kdOpen = !kdOpen;
+  document.getElementById("kd-chat-window").classList.toggle("open", kdOpen);
+  if (kdOpen && document.getElementById("kd-messages").children.length === 0) {
+    kdAddMessage("bot", "👋 Hi! How can I help you today?");
+  }
+  if (kdOpen) setTimeout(() => document.getElementById("kd-input").focus(), 100);
+}
+
+function kdNow() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function kdAddMessage(role, text) {
+  const msgs = document.getElementById("kd-messages");
+  const div = document.createElement("div");
+  div.className = `kd-msg ${role}`;
+  // Safely set text — avoid XSS, handles undefined
+  const textNode = document.createTextNode(text || "");
+  div.appendChild(textNode);
+  const time = document.createElement("div");
+  time.className = "kd-msg-time";
+  time.textContent = kdNow();
+  div.appendChild(time);
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function kdShowTyping() {
+  const msgs = document.getElementById("kd-messages");
+  const div = document.createElement("div");
+  div.id = "kd-typing"; div.className = "kd-typing";
+  div.innerHTML = `<div class="kd-dot"></div><div class="kd-dot"></div><div class="kd-dot"></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function kdHideTyping() {
+  const t = document.getElementById("kd-typing");
+  if (t) t.remove();
+}
+
+async function kdSend() {
+  const input = document.getElementById("kd-input");
+  const sendBtn = document.getElementById("kd-send-btn");
+  const message = input.value.trim();
+  if (!message) return;
+
+  input.value = "";
+  sendBtn.disabled = true;
+  kdAddMessage("user", message);
+  kdShowTyping();
+
+  try {
+    const res = await fetch(`${KD_CHATBOT_URL}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: message,
+        session_id: kdSessionId,
+        system_prompt: KD_SYSTEM_PROMPT
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      console.error("Server error:", err);
+      kdHideTyping();
+      kdAddMessage("bot", "⚠️ Server error. Check the terminal for details.");
+      sendBtn.disabled = false;
+      return;
+    }
+
+    const data = await res.json();
+    console.log("Response from server:", data); // debug log
+
+    kdHideTyping();
+
+    // Save session_id
+    kdSessionId = data.session_id;
+    localStorage.setItem("kd_chat_session", kdSessionId);
+
+    // data.reply is the response field from FastAPI
+    kdAddMessage("bot", data.reply);
+
+  } catch (err) {
+    console.error("Fetch error:", err);
+    kdHideTyping();
+    kdAddMessage("bot", "⚠️ Could not reach the chatbot server. Is it running?");
+  }
+
+  sendBtn.disabled = false;
+  input.focus();
+}
+</script>
+</body>
+</html>
